@@ -21,8 +21,13 @@ end
 
 function [c, s] = GivRot(a, b)
     r = sqrt(a^2 + b^2);
-    c = a / r;
-    s = b / r;
+    if r == 0 % a e b sono gia' zero: nessuna rotazione (0/0 darebbe NaN)
+        c = 1;
+        s = 0;
+    else
+        c = a / r;
+        s = b / r;
+    end
 end
 
 function G = GMatrix(c, s, k, i, m)

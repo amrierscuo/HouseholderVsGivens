@@ -107,15 +107,15 @@ title('Tempi di esecuzione Householder e Givens');
 grid on;
 
 
-% Crea un grafico per l'errore di ricostruzione relativo
+% Crea un grafico per l'errore di ricostruzione
 figure;
 plot(sizes, normAQR(1,:), 'r', 'LineWidth', 2);
 hold on;
 plot(sizes, normAQR(2,:), 'b', 'LineWidth', 2);
 legend('Householder', 'Givens', 'Location', 'NorthWest');
 xlabel('Dimensione della matrice');
-ylabel('Errore di ricostruzione relativo');
-title('Errore di ricostruzione relativo Householder e Givens');
+ylabel('||A-QR||_\infty');
+title('Errore di ricostruzione Householder e Givens');
 grid on;
 
 % Mostra tutti i grafici

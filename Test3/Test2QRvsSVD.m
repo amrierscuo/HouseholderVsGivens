@@ -3,7 +3,7 @@
 % Genera dati casuali
 m = 20;
 n = 10;
-times = 20;  % Esegui solo 5 iterazioni
+times = 20;  % Esegui 20 iterazioni
 
 % Inizializza le variabili per salvare i risultati:
 % quadrate, sovradimensionate e sottodimensionate
@@ -69,8 +69,8 @@ for i = 1:times
     b_overdetermined = A_overdetermined * x_overdetermined;
 
     % Genera dati casuali per sistemi sottodeterminati
-    A_underdetermined = rand(m, n);  % Invertire m e n
-    x_underdetermined = rand(n, 1);
+    A_underdetermined = rand(n, m); % meno equazioni (n) che incognite (m)
+    x_underdetermined = rand(m, 1);
     b_underdetermined = A_underdetermined * x_underdetermined;
 
     % Salva le matrici quadrate
@@ -91,8 +91,8 @@ for i = 1:times
     % Calcola gli errori con il metodo QR per matrici quadrate
     [~, ~, ~, ~, errorSolhQRSquare(i)] = ComputeErrors(@HouseHolderQR, A_square, x_square, b_square);
     [~, ~, ~, ~, errorSolgQRSquare(i)] = ComputeErrors(@GivensQR, A_square, x_square, b_square);
-    [errorSolmQRSquare(i), ~, ~, ~, errorSolOriginal] = ComputeErrors(@qr, A_square, x_square, b_square);
-    fprintf('Square Matrix (size %d): Error in computed solution, Machine Error (infinity norm): %.2e\n', m, errorSolOriginal);
+    [~, ~, ~, ~, errorSolmQRSquare(i)] = ComputeErrors(@qr, A_square, x_square, b_square);
+    fprintf('Square Matrix (size %d): Error in computed solution, Machine Error (infinity norm): %.2e\n', m, errorSolmQRSquare(i));
 
     % Calcola gli errori con il metodo SVD per matrici quadrate
     [errorSolmSVDSquare(i), ~, ~, ~, ~] = ComputeErrors(@svd, A_square, x_square, b_square);
@@ -100,17 +100,18 @@ for i = 1:times
     % Calcola gli errori con il metodo QR per sistemi sovradeterminati
     [~, ~, ~, ~, errorSolhQROverdetermined(i)] = ComputeErrors(@HouseHolderQR, A_overdetermined, x_overdetermined, b_overdetermined);
     [~, ~, ~, ~, errorSolgQROverdetermined(i)] = ComputeErrors(@GivensQR, A_overdetermined, x_overdetermined, b_overdetermined);
-    [errorSolmQROverdetermined(i), ~, ~, ~, errorSolOriginal] = ComputeErrors(@qr, A_overdetermined, x_overdetermined, b_overdetermined);
-    fprintf('Overdetermined System (size %dx%d): Error in computed solution, Machine Error (infinity norm): %.2e\n', m, n, errorSolOriginal);
+    [~, ~, ~, ~, errorSolmQROverdetermined(i)] = ComputeErrors(@qr, A_overdetermined, x_overdetermined, b_overdetermined);
+    fprintf('Overdetermined System (size %dx%d): Error in computed solution, Machine Error (infinity norm): %.2e\n', m, n, errorSolmQROverdetermined(i));
 
     % Calcola gli errori con il metodo SVD per sistemi sovradeterminati
     [errorSolmSVDOverdetermined(i), ~, ~, ~, ~] = ComputeErrors(@svd, A_overdetermined, x_overdetermined, b_overdetermined);
 
     % Calcola gli errori con il metodo QR per sistemi sottodeterminati
-    [~, ~, ~, ~, errorSolhQRUnderdetermined(i)] = ComputeErrors(@HouseHolderQR, A_underdetermined, x_underdetermined, b_underdetermined);
-    [~, ~, ~, ~, errorSolgQRUnderdetermined(i)] = ComputeErrors(@GivensQR, A_underdetermined, x_underdetermined, b_underdetermined);
-    [errorSolmQRUnderdetermined(i), ~, ~, ~, errorSolOriginal] = ComputeErrors(@qr, A_underdetermined, x_underdetermined, b_underdetermined);
-    fprintf('Underdetermined System (size %dx%d): Error in computed solution, Machine Error (infinity norm): %.2e\n', m, n, errorSolOriginal);
+    % Le soluzioni sono infinite: conta il residuo, non la distanza da x
+    errorSolhQRUnderdetermined(i) = ComputeErrors(@HouseHolderQR, A_underdetermined, x_underdetermined, b_underdetermined);
+    errorSolgQRUnderdetermined(i) = ComputeErrors(@GivensQR, A_underdetermined, x_underdetermined, b_underdetermined);
+    errorSolmQRUnderdetermined(i) = ComputeErrors(@qr, A_underdetermined, x_underdetermined, b_underdetermined);
+    fprintf('Underdetermined System (size %dx%d): Relative residual: %.2e\n', n, m, errorSolmQRUnderdetermined(i));
 
     % Calcola gli errori con il metodo SVD per sistemi sottodeterminati
     [errorSolmSVDUnderdetermined(i), ~, ~, ~, ~] = ComputeErrors(@svd, A_underdetermined, x_underdetermined, b_underdetermined);
@@ -127,18 +128,18 @@ for i = 1:times
     [~, tQR_Underdetermined(i)] = ComputeExecutionTime(@qr, A_underdetermined, b_underdetermined);
     [~, tSVD_Underdetermined(i)] = ComputeExecutionTime(@svd, A_underdetermined, b_underdetermined);
 
-    % Aggiorna m e n
-    m = m + 10;
-    n = n + 10;
-
     dimRowSquare(i) = m;
     dimColumnSquare(i) = m;
 
     dimRowOverdetermined(i) = m;
     dimColumnOverdetermined(i) = n;
 
-    dimRowUnderdetermined(i) = m;
-    dimColumnUnderdetermined(i) = n;
+    dimRowUnderdetermined(i) = n;
+    dimColumnUnderdetermined(i) = m;
+
+    % Aggiorna m e n
+    m = m + 10;
+    n = n + 10;
 end
 
 %% Salva dati .mat
@@ -302,7 +303,7 @@ function [Q, R] = GivensQR(A)
         for i = m:-1:(j + 1)
             G = eye(m);
             [c, s] = GivensRotation(R(i - 1, j), R(i, j));
-            G([i - 1, i], [i - 1, i]) = [c, s; -s, c];
+            G([i - 1, i], [i - 1, i]) = [c, -s; s, c]; % con G' azzera R(i, j)
             R = G' * R;
             Q = Q * G;
         end
@@ -331,17 +332,24 @@ function [Q, R] = HouseHolderQR(A)
     Q = eye(m);
     R = A;
 
-    for j = 1:n
+    for j = 1:min(m, n)
         [v, beta] = HouseHolderVector(R(j:m, j));
         R(j:m, j:n) = R(j:m, j:n) - beta * v * (v' * R(j:m, j:n));
         Q(j:m, :) = Q(j:m, :) - beta * v * (v' * Q(j:m, :));
     end
+    Q = Q'; % il ciclo costruisce la trasposta di Q
 end
 
 function [v, beta] = HouseHolderVector(x)
     v = x;
-    sigma = v(1) / abs(v(1));
-    v = v / sigma;
-    v(1) = 1;
-    beta = 2 / (v' * v);
+    sigma = sign(x(1));
+    if sigma == 0 % sign(0) vale 0 e la colonna non verrebbe azzerata
+        sigma = 1;
+    end
+    v(1) = x(1) + sigma * norm(x);
+    if norm(x) == 0 % colonna di zeri: nessuna riflessione
+        beta = 0;
+    else
+        beta = 2 / (v' * v);
+    end
 end

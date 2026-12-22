@@ -32,8 +32,8 @@ save('superficie1_processed.mat', 'M_processed');
 load conchiglia.mat
 
 [n, m] = size(M);
-r = 705; % Numero di righe in ogni immagine
-s = 885; % Numero di colonne in ogni immagine
+r = 885; % Numero di righe in ogni immagine
+s = 705; % Numero di colonne in ogni immagine
 
 disp(['Dimensioni di M (conchiglia): ', num2str(n), ' x ', num2str(m)]);
 disp(['Dimensioni dell''immagine (conchiglia): ', num2str(r), ' x ', num2str(s)]);

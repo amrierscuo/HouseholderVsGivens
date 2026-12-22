@@ -3,6 +3,10 @@ datasets = {'data/conchiglia.mat', 'data/superficie1.mat'};
 figure('Name', 'Error Results', 'Position', [100, 100, 1200, 600]);
 
 for i = 1:length(datasets)
+    if ~exist(datasets{i}, 'file') % conchiglia.mat non e' nel repository
+        disp(['Dataset non trovato: ', datasets{i}]);
+        continue;
+    end
     disp(['Loading dataset: ', datasets{i}]);
     load(datasets{i});
     
@@ -45,8 +49,9 @@ for i = 1:length(datasets)
     % Calcolo degli errori
     disp('Calculating errors...');
     errorFatt = [norm(Nqrtesth' * L - M, 'fro'); norm(Nqrtestg' * L - M, 'fro'); norm(Nmatlab' * L - M, 'fro'); norm(Nqrtestsvd' * L - M, 'fro')];
-    errorN = [norm(Nqrtesth, 'fro'); norm(Nqrtestg, 'fro'); norm(Nmatlab, 'fro'); norm(Nqrtestsvd, 'fro')];
-    errorNRel = [norm(Nqrtesth, 'fro') / (norm(Nqrtesth, 'fro') + eps); norm(Nqrtestg, 'fro') / (norm(Nqrtestg, 'fro') + eps); norm(Nmatlab, 'fro') / (norm(Nmatlab, 'fro') + eps); norm(Nqrtestsvd, 'fro') / (norm(Nqrtestsvd, 'fro') + eps)];
+    % La lunghezza di ogni colonna trovata e' l'albedo: le normali N hanno lunghezza 1
+    errorN = [norm(Normalize(Nqrtesth) - N, 'fro'); norm(Normalize(Nqrtestg) - N, 'fro'); norm(Normalize(Nmatlab) - N, 'fro'); norm(Normalize(Nqrtestsvd) - N, 'fro')];
+    errorNRel = errorN / norm(N, 'fro');
     errorNmathRel = [norm(Nmatlab - Nqrtesth, 'fro') / (norm(Nmatlab, 'fro') + eps); norm(Nmatlab - Nqrtestg, 'fro') / (norm(Nmatlab, 'fro') + eps); NaN; norm(Nmatlab - Nqrtestsvd, 'fro') / (norm(Nmatlab, 'fro') + eps)];
     
     timeAll = [timeH; timeG; timeM; timeSVD];
@@ -69,7 +74,7 @@ for i = 1:length(datasets)
     title('Error Results');
     xlabel('Method');
     ylabel('Error');
-    xticks(1:length(datasets));
+    xticks(1:4);
     xticklabels({'Householder', 'Givens', 'Matlab Direct', 'SVD'});
     legend('FactError', 'AbsNormError', 'RelNormError', 'RelNormErrorMatlab');
     grid on;
@@ -77,11 +82,7 @@ for i = 1:length(datasets)
     
     % Displaying all images in a single plot
     subplot(2, length(datasets), length(datasets) + i);
-    if strcmp(datasets{i}, 'data/conchiglia.mat')
-        montage(reshape(Mtrasp, r, s, []), 'DisplayRange', []);
-    else
-        montage(reshape(M, r, s, []), 'DisplayRange', []);
-    end
+    montage(reshape(M, r, s, 1, []), 'DisplayRange', []);
     colormap gray;
     axis image;
     title(['Dataset: ', datasets{i}]);
@@ -94,9 +95,16 @@ function [Q, R] = HouseHolderQR(A)
     Q = eye(m);
     for k = 1:n
         x = R(k:m,k);
+        if norm(x) == 0 % colonna di zeri: nessuna riflessione
+            continue;
+        end
         e = zeros(length(x),1);
         e(1) = 1;
-        u = sign(x(1))*norm(x)*e + x;
+        sgn = sign(x(1));
+        if sgn == 0 % sign(0) vale 0 e la colonna non verrebbe azzerata
+            sgn = 1;
+        end
+        u = sgn*norm(x)*e + x;
         v = u / norm(u);
         R(k:m,k:n) = R(k:m,k:n) - 2 * (v * (v' * R(k:m,k:n)));
         Q(k:m,:) = Q(k:m,:) - 2 * (v * (v' * Q(k:m,:)));
@@ -134,6 +142,10 @@ function [c, s] = GivensRotation(a, b)
             s = c * r;
         end
     end
+end
+
+function X = Normalize(X)
+    X = X ./ max(sqrt(sum(X.^2, 1)), eps); % eps: i pixel neri restano a zero
 end
 
 function x = QRSystemResolution(Q, R, b)
